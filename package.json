@@ -1,0 +1,13 @@
+{
+  "name": "@featuretrace.io/sdk",
+  "version": "0.1.0",
+  "private": true,
+  "description": "FeatureTrace JavaScript SDK. NestJS logger, trace context, and feature tags written as OpenTelemetry log records.",
+  "main": "src/index.ts",
+  "types": "src/index.ts",
+  "peerDependencies": {
+    "@nestjs/common": "^11.0.0",
+    "@nestjs/core": "^11.0.0",
+    "rxjs": "^7.8.0"
+  }
+}
