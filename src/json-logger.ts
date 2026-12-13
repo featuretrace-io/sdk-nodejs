@@ -1,4 +1,5 @@
 import { LoggerService } from '@nestjs/common';
+import { setDefaultService } from './spans';
 import { TraceContext, currentTrace } from './trace-context';
 
 type Level = 'debug' | 'info' | 'warn' | 'error' | 'fatal';
@@ -47,7 +48,9 @@ const RESERVED = new Set([
  * be forwarded and filtered after it is stored, instead of in the agent buffer.
  */
 export class JsonLogger implements LoggerService {
-  constructor(private readonly service: string) {}
+  constructor(private readonly service: string) {
+    setDefaultService(service);
+  }
 
   log(message: unknown, ...params: unknown[]) {
     this.write('info', message, params);
