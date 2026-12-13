@@ -17,9 +17,21 @@ export const SDK_VERSION = '0.2.0';
 export const SpanKind = { Internal: 1, Server: 2, Client: 3 } as const;
 export type SpanKind = (typeof SpanKind)[keyof typeof SpanKind];
 
-// Wall-clock nanoseconds with hrtime precision.
-const EPOCH_NS = BigInt(Date.now()) * 1_000_000n - process.hrtime.bigint();
-const nowNs = () => EPOCH_NS + process.hrtime.bigint();
+// Wall-clock nanoseconds with hrtime precision. hrtime is CLOCK_MONOTONIC,
+// which stops while the machine is suspended: an offset taken once at startup
+// falls behind the wall clock by every suspend since, and this service's spans
+// land hours before those of the services it calls. The offset is taken again
+// whenever the two clocks drift apart by more than a millisecond.
+const DRIFT_NS = 1_000_000n;
+let monoToWallNs = BigInt(Date.now()) * 1_000_000n - process.hrtime.bigint();
+function wallNs(mono: bigint): bigint {
+  const estimate = monoToWallNs + mono;
+  const wall = BigInt(Date.now()) * 1_000_000n;
+  const drift = wall - estimate;
+  if (drift <= DRIFT_NS && drift >= -DRIFT_NS) return estimate;
+  monoToWallNs = wall - mono;
+  return wall;
+}
 
 const W3C_TRACE_ID = /^[0-9a-f]{32}$/;
 const W3C_SPAN_ID = /^[0-9a-f]{16}$/;
@@ -44,7 +56,8 @@ export function formatTraceparent(traceId: string, spanId: string): string {
 
 /** One timed operation of a trace. end() hands it to the exporter. */
 export class Span {
-  readonly startNs = nowNs();
+  private readonly startMono = process.hrtime.bigint();
+  readonly startNs = wallNs(this.startMono);
   private endNs = 0n;
   private readonly attributes: Record<string, string> = {};
   private errorMessage: string | undefined;
@@ -72,7 +85,9 @@ export class Span {
   end(): void {
     if (this.ended) return;
     this.ended = true;
-    this.endNs = nowNs();
+    // The duration comes from the monotonic clock alone, so a wall-clock
+    // step during the span cannot make it negative.
+    this.endNs = this.startNs + (process.hrtime.bigint() - this.startMono);
     if (this.trace?.feature) this.attributes['featuretrace.feature'] = this.trace.feature;
     if (isW3CTraceId(this.traceId)) exporter()?.add(this);
   }
