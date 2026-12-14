@@ -1,0 +1,44 @@
+# Publishes @featuretrace/sdk to npm when a version tag is pushed:
+#
+#   git tag v0.2.0 && git push origin v0.2.0
+#
+# Uses npm trusted publishing (OIDC): no npm token is stored in GitHub. Set it
+# up once on npmjs.com, in the package's Settings > Trusted publishing:
+# GitHub Actions, organization featuretrace-io, repository sdk-nodejs,
+# workflow release.yml.
+name: release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+  id-token: write # npm trusted publishing and provenance
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24 # npm 11.5+, needed for trusted publishing
+          registry-url: https://registry.npmjs.org
+      - name: Tag matches package.json and SDK_VERSION
+        run: |
+          tag="${GITHUB_REF_NAME#v}"
+          test "$tag" = "$(node -p 'require("./package.json").version')"
+          grep -q "SDK_VERSION = '$tag'" src/spans.ts
+      - name: Skip a version already on npm (the first release is published by hand)
+        id: published
+        run: |
+          if npm view "@featuretrace/sdk@${GITHUB_REF_NAME#v}" version >/dev/null 2>&1; then
+            echo "already=true" >> "$GITHUB_OUTPUT"
+          fi
+      - if: steps.published.outputs.already != 'true'
+        run: npm ci
+      - if: steps.published.outputs.already != 'true'
+        run: npm run build
+      - if: steps.published.outputs.already != 'true'
+        run: npm publish --access public

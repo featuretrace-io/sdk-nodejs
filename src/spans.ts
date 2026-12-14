@@ -215,7 +215,7 @@ class Exporter {
     const body = {
       resourceSpans: [...byService].map(([service, spans]) => ({
         resource: { attributes: [{ key: 'service.name', value: { stringValue: service } }] },
-        scopeSpans: [{ scope: { name: 'featuretrace.io/sdk', version: SDK_VERSION }, spans }],
+        scopeSpans: [{ scope: { name: '@featuretrace/sdk', version: SDK_VERSION }, spans }],
       })),
     };
     try {
