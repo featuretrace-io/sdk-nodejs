@@ -1,5 +1,5 @@
 import { LoggerService } from '@nestjs/common';
-import { setDefaultService } from './spans';
+import { setDefaultService, wallTimestamp } from './spans';
 import { TraceContext, currentTrace } from './trace-context';
 
 type Level = 'debug' | 'info' | 'warn' | 'error' | 'fatal';
@@ -176,7 +176,7 @@ interface Emitted {
 }
 
 function emit(entry: Emitted) {
-  const now = new Date().toISOString();
+  const now = wallTimestamp();
   const attributes = { ...entry.attributes };
   if (entry.feature) attributes['featuretrace.feature'] = entry.feature;
 

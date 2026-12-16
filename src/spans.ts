@@ -17,20 +17,37 @@ export const SDK_VERSION = '0.2.0';
 export const SpanKind = { Internal: 1, Server: 2, Client: 3 } as const;
 export type SpanKind = (typeof SpanKind)[keyof typeof SpanKind];
 
-// Wall-clock nanoseconds with hrtime precision. hrtime is CLOCK_MONOTONIC,
-// which stops while the machine is suspended: an offset taken once at startup
-// falls behind the wall clock by every suspend since, and this service's spans
-// land hours before those of the services it calls. The offset is taken again
-// whenever the two clocks drift apart by more than a millisecond.
-const DRIFT_NS = 1_000_000n;
-let monoToWallNs = BigInt(Date.now()) * 1_000_000n - process.hrtime.bigint();
-function wallNs(mono: bigint): bigint {
-  const estimate = monoToWallNs + mono;
-  const wall = BigInt(Date.now()) * 1_000_000n;
-  const drift = wall - estimate;
-  if (drift <= DRIFT_NS && drift >= -DRIFT_NS) return estimate;
-  monoToWallNs = wall - mono;
-  return wall;
+// Wall-clock nanoseconds with hrtime precision: hrtime plus an offset.
+//
+// Date.now() alone cannot give the offset. It drops everything below a
+// millisecond, so an offset read from it is up to 1 ms behind, for the life of
+// the process: this service's spans then end before those of the services it
+// called have started. performance.timeOrigin is precise to the microsecond.
+//
+// hrtime is also CLOCK_MONOTONIC, which stops while the machine is suspended and
+// does not follow wall-clock steps. Each reading therefore checks the offset
+// against Date.now(), which puts the wall clock inside one known millisecond,
+// and moves it only as far as needed to agree. Repeated readings narrow it down.
+const MS_NS = 1_000_000n;
+let monoToWallNs =
+  BigInt(Math.round((performance.timeOrigin + performance.now()) * 1e6)) - process.hrtime.bigint();
+
+/** @internal The wall clock, in nanoseconds, at an hrtime reading just taken. */
+export function wallNs(mono: bigint = process.hrtime.bigint()): bigint {
+  const wall = BigInt(Date.now()) * MS_NS;
+  // Date.now() ran between mono and this second reading, however long that took.
+  const lowest = wall - process.hrtime.bigint();
+  const highest = wall + MS_NS - mono;
+  if (monoToWallNs < lowest) monoToWallNs = lowest;
+  else if (monoToWallNs > highest) monoToWallNs = highest;
+  return monoToWallNs + mono;
+}
+
+/** @internal wallNs as RFC 3339 with nanoseconds, so logs line up with spans. */
+export function wallTimestamp(): string {
+  const ns = wallNs();
+  const seconds = new Date(Number(ns / MS_NS)).toISOString().slice(0, 19);
+  return `${seconds}.${(ns % 1_000_000_000n).toString().padStart(9, '0')}Z`;
 }
 
 const W3C_TRACE_ID = /^[0-9a-f]{32}$/;
