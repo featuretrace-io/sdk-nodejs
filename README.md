@@ -1,6 +1,6 @@
 # @featuretrace/sdk
 
-FeatureTrace SDK for NestJS. It writes JSON logs with the trace id and the feature, propagates the trace between services (W3C `traceparent`), and sends spans to the FeatureTrace Agent over OTLP/HTTP.
+FeatureTrace SDK for NestJS. It writes JSON logs with the trace id and the feature, propagates the trace between services (W3C `traceparent`), and sends spans and metrics to the FeatureTrace Agent over OTLP/HTTP.
 
 ```bash
 npm install @featuretrace/sdk
@@ -15,7 +15,7 @@ import { AppModule } from './app.module';
 
 async function bootstrap() {
   const app = await NestFactory.create(AppModule, { logger: new JsonLogger('catalog-api') });
-  instrument(app); // trace middleware, server spans, @Feature() tagging
+  instrument(app); // trace middleware, server spans, HTTP and process metrics, @Feature() tagging
   await app.listen(3000);
 }
 bootstrap();
@@ -33,6 +33,41 @@ await tracedFetch('http://payments-api:3000/charges', { method: 'POST', body });
 ```
 
 Spans are sent when `OTEL_EXPORTER_OTLP_ENDPOINT` points at the agent (for example `http://featuretrace-agent:4318`). Logs go to stdout, where the agent tails them.
+
+## Metrics
+
+```ts
+import { createCounter, createHistogram, createObservableGauge } from '@featuretrace/sdk';
+
+const orders = createCounter('orders.placed', { unit: '{order}', description: 'Orders placed.' });
+const basket = createHistogram('basket.value', { unit: 'EUR', buckets: [10, 25, 50, 100, 250, 500] });
+createObservableGauge('queue.depth', () => queue.length);
+
+orders.add(1, { plan: 'pro' });
+basket.record(59.9);
+```
+
+Make an instrument once and record from anywhere. Inside a request the value carries the request's feature, and an example trace to open from the chart. There is also `createUpDownCounter` for a level known by its changes, and `createGauge` for one known as a whole.
+
+Measured without any code, with OpenTelemetry's names:
+
+| Metric | |
+| --- | --- |
+| `http.server.request.duration`, `http.server.active_requests` | every request, by method, route and status |
+| `http.client.request.duration` | every `tracedFetch`, by host and status |
+| `nodejs.eventloop.utilization`, `nodejs.eventloop.delay.*` | how busy the event loop is |
+| `v8js.memory.heap.*`, `v8js.gc.duration`, `process.memory.usage`, `process.cpu.time`, `process.uptime` | the process |
+
+Metrics go out as OTLP every 15 seconds, to the same endpoint as spans, so any OpenTelemetry collector can read them. Call `await flushMetrics()` before a process exits on its own, such as a job.
+
+Keep labels to short lists of values (a plan, a status, a queue). Each distinct set is its own series, so an id as a label makes one series per id: past 2,000 in an instrument, further sets are added up under `otel.metric.overflow`.
+
+| Variable | |
+| --- | --- |
+| `OTEL_EXPORTER_OTLP_ENDPOINT` | the agent, for spans and metrics |
+| `OTEL_EXPORTER_OTLP_METRICS_ENDPOINT` | a full URL for metrics only |
+| `OTEL_METRIC_EXPORT_INTERVAL` | milliseconds between exports, 15000 by default |
+| `OTEL_METRICS_EXPORTER=none` | spans without metrics |
 
 A full example is the demo shop: https://github.com/featuretrace-io/demos
 

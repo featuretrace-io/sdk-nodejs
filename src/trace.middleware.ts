@@ -1,5 +1,6 @@
 import { Logger } from '@nestjs/common';
 import type { NextFunction, Request, Response } from 'express';
+import { requestStarted } from './metrics';
 import { Span, SpanKind, isW3CTraceId, parseTraceparent } from './spans';
 import {
   FEATURE_HEADER,
@@ -38,13 +39,17 @@ export function traceMiddleware(req: Request, res: Response, next: NextFunction)
   if (req.path !== '/health') {
     const start = process.hrtime.bigint();
     const span = new Span(ctx.traceId, ctx.spanId, ctx.parentSpanId, `${req.method} ${req.path}`, SpanKind.Server, ctx);
+    const request = requestStarted(req.method, req.protocol);
+    // 'close' also comes when the client goes away before the answer.
+    res.on('close', request.closed);
     res.on('finish', () =>
       runWithTrace(ctx, () => {
         const status = res.statusCode;
         // Express sets req.route on the matched route (Nest's controllers too).
         const routePath = (req.route as { path?: unknown } | undefined)?.path;
-        if (typeof routePath === 'string') {
-          const route = `${req.baseUrl ?? ''}${routePath}`;
+        const route = typeof routePath === 'string' ? `${req.baseUrl ?? ''}${routePath}` : undefined;
+        request.answered(status, route);
+        if (route !== undefined) {
           span.name = `${req.method} ${route}`;
           span.setAttribute('http.route', route);
         }

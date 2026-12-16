@@ -1,3 +1,4 @@
+import { callMade } from './metrics';
 import { TraceContext, currentTrace, newSpanId, propagationHeaders } from './trace-context';
 
 /**
@@ -135,13 +136,14 @@ export class Span {
 /**
  * fetch on the current request's trace: a client span around the call, and
  * the propagation headers (traceparent, x-trace-id, x-feature). Outside a
- * request it is plain fetch.
+ * request it is plain fetch, measured as http.client.request.duration like
+ * the others.
  */
 export async function tracedFetch(input: string | URL, init: RequestInit = {}): Promise<Response> {
   const trace = currentTrace();
-  if (!trace) return fetch(input, init);
   const url = new URL(String(input));
   const method = (init.method ?? 'GET').toUpperCase();
+  if (!trace) return measuredFetch(method, url, init);
   const span = new Span(trace.traceId, newSpanId(), trace.spanId, `${method} ${url.host}`, SpanKind.Client, trace);
   span.setAttribute('http.request.method', method);
   span.setAttribute('server.address', url.host);
@@ -149,7 +151,7 @@ export async function tracedFetch(input: string | URL, init: RequestInit = {}): 
   const headers = new Headers(init.headers);
   for (const [key, value] of Object.entries(propagationHeaders(span.spanId))) headers.set(key, value);
   try {
-    const res = await fetch(input, { ...init, headers });
+    const res = await measuredFetch(method, url, { ...init, headers });
     span.setAttribute('http.response.status_code', String(res.status));
     if (res.status >= 500) span.setError(`HTTP ${res.status}`);
     return res;
@@ -158,6 +160,18 @@ export async function tracedFetch(input: string | URL, init: RequestInit = {}): 
     throw err;
   } finally {
     span.end();
+  }
+}
+
+async function measuredFetch(method: string, url: URL, init: RequestInit): Promise<Response> {
+  const start = process.hrtime.bigint();
+  let status: number | undefined;
+  try {
+    const res = await fetch(url, init);
+    status = res.status;
+    return res;
+  } finally {
+    callMade(method, url, start, status);
   }
 }
 
@@ -173,6 +187,11 @@ let defaultService = process.env.OTEL_SERVICE_NAME ?? '';
 /** @internal The JSON logger names the service spans are reported under. */
 export function setDefaultService(service: string): void {
   if (!process.env.OTEL_SERVICE_NAME && service) defaultService = service;
+}
+
+/** @internal */
+export function serviceName(): string {
+  return defaultService;
 }
 
 function tracesEndpoint(): string | undefined {
