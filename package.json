@@ -1,14 +1,14 @@
 {
   "name": "@featuretrace/sdk",
-  "version": "0.2.0",
-  "description": "FeatureTrace JavaScript SDK. NestJS logger, trace context, spans and feature tags for the FeatureTrace Agent.",
+  "version": "0.3.0",
+  "description": "FeatureTrace JavaScript SDK. NestJS logger, trace context, spans, metrics and feature tags for the FeatureTrace Agent.",
   "license": "Apache-2.0",
   "homepage": "https://featuretrace.io",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/featuretrace-io/sdk-nodejs.git"
   },
-  "keywords": ["featuretrace", "observability", "opentelemetry", "nestjs", "tracing", "logging"],
+  "keywords": ["featuretrace", "observability", "opentelemetry", "nestjs", "tracing", "logging", "metrics"],
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
   "files": ["dist"],
