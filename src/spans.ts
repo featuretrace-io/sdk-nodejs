@@ -1,4 +1,5 @@
 import { callMade } from './metrics';
+import { resourceOf } from './resource';
 import { TraceContext, currentTrace, newSpanId, propagationHeaders } from './trace-context';
 
 /**
@@ -250,7 +251,7 @@ class Exporter {
     }
     const body = {
       resourceSpans: [...byService].map(([service, spans]) => ({
-        resource: { attributes: [{ key: 'service.name', value: { stringValue: service } }] },
+        resource: { attributes: resourceOf(service) },
         scopeSpans: [{ scope: { name: '@featuretrace/sdk', version: SDK_VERSION }, spans }],
       })),
     };

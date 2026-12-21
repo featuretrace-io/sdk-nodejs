@@ -164,3 +164,13 @@ test('a label that never repeats does not grow without end', async () => {
   assert.equal(points.length, 2001);
   assert.deepEqual([labels(points[2000]), points[2000].asDouble], [{ 'otel.metric.overflow': 'true' }, 100]);
 });
+
+test('OTEL_RESOURCE_ATTRIBUTES are read, service.name stays the SDK own', () => {
+  const { parseResource } = require('../dist/resource');
+  assert.deepEqual(parseResource(' service.version = 2.4.1 ,deployment.environment.name=prod,service.name=x,team=pay%20ments,broken,=y'), [
+    { key: 'deployment.environment.name', value: { stringValue: 'prod' } },
+    { key: 'service.version', value: { stringValue: '2.4.1' } },
+    { key: 'team', value: { stringValue: 'pay ments' } },
+  ]);
+  assert.deepEqual(parseResource(undefined), []);
+});

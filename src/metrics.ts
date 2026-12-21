@@ -2,6 +2,7 @@ import { randomBytes } from 'node:crypto';
 import { hostname } from 'node:os';
 import { IntervalHistogram, PerformanceObserver, constants, monitorEventLoopDelay, performance } from 'node:perf_hooks';
 import { SDK_VERSION, isW3CTraceId, serviceName, wallNs } from './spans';
+import { resourceOf } from './resource';
 import { currentTrace } from './trace-context';
 
 /**
@@ -391,7 +392,7 @@ class Meter {
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({
           resourceMetrics: [{
-            resource: { attributes: attributesOf({ 'service.name': serviceName(), 'service.instance.id': INSTANCE }) },
+            resource: { attributes: resourceOf(serviceName(), { 'service.instance.id': INSTANCE }) },
             scopeMetrics: [{ scope: { name: '@featuretrace/sdk', version: SDK_VERSION }, metrics }],
           }],
         }),

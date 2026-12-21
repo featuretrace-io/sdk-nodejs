@@ -65,6 +65,7 @@ Keep labels to short lists of values (a plan, a status, a queue). Each distinct 
 | Variable | |
 | --- | --- |
 | `OTEL_EXPORTER_OTLP_ENDPOINT` | the agent, for spans and metrics |
+| `OTEL_RESOURCE_ATTRIBUTES` | `service.version=2.4.1,deployment.environment.name=prod`: FeatureTrace marks each new version as a deploy and compares every feature before and after it |
 | `OTEL_EXPORTER_OTLP_METRICS_ENDPOINT` | a full URL for metrics only |
 | `OTEL_METRIC_EXPORT_INTERVAL` | milliseconds between exports, 15000 by default |
 | `OTEL_METRICS_EXPORTER=none` | spans without metrics |
