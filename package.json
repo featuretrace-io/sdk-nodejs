@@ -1,6 +1,6 @@
 {
   "name": "@featuretrace/sdk",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "FeatureTrace JavaScript SDK. NestJS logger, trace context, spans, metrics and feature tags for the FeatureTrace Agent.",
   "license": "Apache-2.0",
   "homepage": "https://featuretrace.io",
