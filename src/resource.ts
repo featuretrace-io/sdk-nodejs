@@ -29,14 +29,28 @@ export function parseResource(value: string | undefined): ResourceAttribute[] {
   return [...attrs.keys()].sort().map((key) => ({ key, value: { stringValue: attrs.get(key) as string } }));
 }
 
-let fromEnv: ResourceAttribute[] | undefined;
+let read: ResourceAttribute[] | undefined;
+
+const fromEnv = () => (read ??= parseResource(process.env.OTEL_RESOURCE_ATTRIBUTES));
 
 /** @internal The resource of a service: its name, more, then the environment's. */
 export function resourceOf(service: string, more: Record<string, string> = {}): ResourceAttribute[] {
-  fromEnv ??= parseResource(process.env.OTEL_RESOURCE_ATTRIBUTES);
   return [
     { key: 'service.name', value: { stringValue: service } },
     ...Object.entries(more).map(([key, v]) => ({ key, value: { stringValue: v } })),
-    ...fromEnv,
+    ...fromEnv(),
   ];
+}
+
+// The attributes FeatureTrace reads. The rest are on spans and metrics, once
+// per batch: a log line repeats its own every time.
+const ON_LOG_LINES = new Set(['service.version', 'deployment.environment.name']);
+
+/** @internal The resource of a log line, so an error says its version. */
+export function logResourceOf(service: string): Record<string, string> {
+  const out: Record<string, string> = service ? { 'service.name': service } : {};
+  for (const { key, value } of fromEnv()) {
+    if (ON_LOG_LINES.has(key) && value.stringValue) out[key] = value.stringValue;
+  }
+  return out;
 }

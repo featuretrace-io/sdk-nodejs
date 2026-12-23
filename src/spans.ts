@@ -1,5 +1,6 @@
 import { callMade } from './metrics';
 import { resourceOf } from './resource';
+import { flushOnStop, isStopping } from './shutdown';
 import { TraceContext, currentTrace, newSpanId, propagationHeaders } from './trace-context';
 
 /**
@@ -176,7 +177,10 @@ async function measuredFetch(method: string, url: URL, init: RequestInit): Promi
   }
 }
 
-/** Sends the spans still buffered. Call it before the process exits. */
+/**
+ * Sends the spans still buffered. A process ended by a signal, or by having
+ * nothing left to do, does it by itself; call it before process.exit().
+ */
 export async function flushSpans(): Promise<void> {
   await current?.flush();
 }
@@ -226,7 +230,7 @@ class Exporter {
       return;
     }
     this.buf.push(span);
-    if (this.buf.length >= BATCH) void this.flush();
+    if (this.buf.length >= BATCH || isStopping()) void this.flush();
   }
 
   async flush(): Promise<void> {
@@ -277,7 +281,10 @@ function exporter(): Exporter | undefined {
   if (!resolved) {
     resolved = true;
     const url = tracesEndpoint();
-    if (url) current = new Exporter(url);
+    if (url) {
+      const spans = (current = new Exporter(url));
+      flushOnStop(() => spans.flush());
+    }
   }
   return current;
 }

@@ -54,17 +54,19 @@ export function traceMiddleware(req: Request, res: Response, next: NextFunction)
           span.setAttribute('http.route', route);
         }
         span.setAttribute('http.request.method', req.method);
-        span.setAttribute('url.path', req.path);
+        // Without the query string: it may name a person or hold a token.
+        const path = req.originalUrl.split('?', 1)[0];
+        span.setAttribute('url.path', path);
         span.setAttribute('http.response.status_code', String(status));
         if (status >= 500) span.setError(`HTTP ${status}`);
         span.end();
 
         const entry = {
-          message: `${req.method} ${req.originalUrl} ${status}`,
+          message: `${req.method} ${path} ${status}`,
           event_name: 'featuretrace.trace.finished',
           'featuretrace.trace.outcome': status >= 400 ? 'failure' : 'success',
           'http.request.method': req.method,
-          'url.path': req.originalUrl,
+          'url.path': path,
           'http.response.status_code': String(status),
           duration_ms: (Number(process.hrtime.bigint() - start) / 1e6).toFixed(1),
         };

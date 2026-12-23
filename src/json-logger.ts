@@ -1,5 +1,6 @@
 import { LoggerService } from '@nestjs/common';
-import { setDefaultService, wallTimestamp } from './spans';
+import { logResourceOf } from './resource';
+import { serviceName, setDefaultService, wallTimestamp } from './spans';
 import { TraceContext, currentTrace } from './trace-context';
 
 type Level = 'debug' | 'info' | 'warn' | 'error' | 'fatal';
@@ -156,7 +157,7 @@ export function markLongProcess(service?: string): void {
   trace.longProcess = true;
   emit({
     level: 'info',
-    service: service || trace.service || '',
+    service: service || trace.service || serviceName(),
     body: 'trace marked as long process',
     eventName: 'featuretrace.trace.long_process',
     attributes: { 'featuretrace.trace.disposition': 'long_process' },
@@ -188,7 +189,7 @@ function emit(entry: Emitted) {
     body: entry.body,
     message: entry.body,
     level: entry.level,
-    resource: entry.service ? { 'service.name': entry.service } : {},
+    resource: logResourceOf(entry.service),
     attributes,
   };
   if (entry.service) line.service = entry.service;

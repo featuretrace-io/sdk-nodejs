@@ -58,7 +58,7 @@ Measured without any code, with OpenTelemetry's names:
 | `nodejs.eventloop.utilization`, `nodejs.eventloop.delay.*` | how busy the event loop is |
 | `v8js.memory.heap.*`, `v8js.gc.duration`, `process.memory.usage`, `process.cpu.time`, `process.uptime` | the process |
 
-Metrics go out as OTLP every 15 seconds, to the same endpoint as spans, so any OpenTelemetry collector can read them. Call `await flushMetrics()` before a process exits on its own, such as a job.
+Metrics go out as OTLP every 15 seconds, to the same endpoint as spans, so any OpenTelemetry collector can read them.
 
 Keep labels to short lists of values (a plan, a status, a queue). Each distinct set is its own series, so an id as a label makes one series per id: past 2,000 in an instrument, further sets are added up under `otel.metric.overflow`.
 
@@ -71,6 +71,22 @@ Keep labels to short lists of values (a plan, a status, a queue). Each distinct 
 | `OTEL_METRICS_EXPORTER=none` | spans without metrics |
 
 A full example is the demo shop: https://github.com/featuretrace-io/demos
+
+## When a process stops
+
+What is still buffered is sent before the process ends: on `SIGTERM` and `SIGINT`, and when a job has nothing left to do. The SDK does not change how a process ends. Your own signal handlers and Nest's `enableShutdownHooks()` run to the end, and an agent that does not answer holds the process two seconds at most.
+
+Only `process.exit()` leaves no time for it. Before calling it yourself:
+
+```ts
+await app.close();
+await Promise.all([flushSpans(), flushMetrics()]);
+process.exit(0);
+```
+
+## What is not recorded
+
+Query strings: they may name a person or hold a token. Spans and request lines have the path (`/orders`) and the route (`/orders/:id`), and `tracedFetch` records the address without its query.
 
 ## Releasing
 

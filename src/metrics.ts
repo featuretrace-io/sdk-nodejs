@@ -3,6 +3,7 @@ import { hostname } from 'node:os';
 import { IntervalHistogram, PerformanceObserver, constants, monitorEventLoopDelay, performance } from 'node:perf_hooks';
 import { SDK_VERSION, isW3CTraceId, serviceName, wallNs } from './spans';
 import { resourceOf } from './resource';
+import { flushOnStop } from './shutdown';
 import { currentTrace } from './trace-context';
 
 /**
@@ -420,14 +421,15 @@ export function meter(): Meter | undefined {
     resolved = true;
     const url = metricsEndpoint();
     if (url) {
-      current = new Meter(url);
+      const metrics = (current = new Meter(url));
+      flushOnStop(() => metrics.flush());
       observeProcess();
     }
   }
   return current;
 }
 
-/** Sends the metrics now. Call it before the process exits. */
+/** Sends the metrics now. When to call it: as flushSpans. */
 export async function flushMetrics(): Promise<void> {
   await current?.flush();
 }
