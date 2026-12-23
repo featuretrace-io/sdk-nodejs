@@ -14,7 +14,7 @@ import { TraceContext, currentTrace, newSpanId, propagationHeaders } from './tra
  * agent judges a trace's spans and logs together.
  */
 
-export const SDK_VERSION = '0.4.0';
+export const SDK_VERSION = '0.5.0';
 
 /** OpenTelemetry span kinds, numbered as OTLP numbers them. */
 export const SpanKind = { Internal: 1, Server: 2, Client: 3 } as const;
